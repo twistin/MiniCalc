@@ -1,0 +1,9 @@
+(
+    name: "MiniCalc",
+    summary: "Note, MIDI, Hz, chord and scale helpers extracted from a small calculator.",
+    author: "sdcarr",
+    version: "0.1.0",
+    schelp: "Classes/MiniCalc",
+    license: "MIT",
+    dependencies: []
+)

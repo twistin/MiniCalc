@@ -1,0 +1,218 @@
+TITLE:: MiniCalc
+summary:: Note, MIDI, Hz, chord and scale helpers for SuperCollider
+categories:: Music
+related:: Guides/UsingQuarks, Classes/MiniCalcGui, Classes/Pbind, Classes/SimpleNumber
+
+DESCRIPTION::
+MiniCalc ports the musical conversion logic from the original HTML calculator into a Quark-friendly API.
+
+It supports Spanish and English note names, note/MIDI/Hz conversion, simple chord symbols, and scale degree expansion.
+
+Scale generation is ascending from the chosen root MIDI note, so roots near the top of an octave do not wrap backward.
+
+
+CLASSMETHODS::
+
+METHOD:: availableScales
+Returns the list of normalized scale keys supported by the Quark.
+
+returns:: An Array of Symbols.
+
+
+METHOD:: gui
+Open the native SuperCollider GUI shipped with the Quark.
+
+returns:: A MiniCalcGui instance.
+
+
+METHOD:: noteToMidi
+Convert one note token into a MIDI note number.
+
+ARGUMENT:: token
+A String such as "Do4", "Re#3", "Mib5", "C4", "F#3" or "Bb2".
+
+returns:: An Integer between 0 and 127, or nil if the token is invalid.
+
+
+METHOD:: notesToMidi
+Convert a whitespace- or comma-separated note list into MIDI note numbers.
+
+ARGUMENT:: input
+A String containing one or more note tokens.
+
+returns:: An Array of valid MIDI note numbers.
+
+
+METHOD:: parseNotes
+Parse a note list and keep token-level error information.
+
+ARGUMENT:: input
+A String containing one or more note tokens.
+
+returns:: An Array of Events. Each item contains either `token` + `error`, or `token` + `midi` + `info`.
+
+
+METHOD:: parseDegrees
+Normalize a degree list from an Array or String.
+
+ARGUMENT:: degreeList
+An Array or String like `[1, 3, 5]` or `"1 3 5"`.
+
+returns:: An Array of Integers.
+
+
+METHOD:: midiInfo
+Return note names and frequency for a MIDI note number.
+
+ARGUMENT:: midi
+An Integer in the MIDI range 0-127.
+
+returns:: An Event with `midi`, `pitchClass`, `octave`, `nameEs`, `nameEn` and `hz`.
+
+
+METHOD:: midiToNote
+Return one note name for a MIDI note number.
+
+ARGUMENT:: midi
+An Integer in the MIDI range 0-127.
+
+ARGUMENT:: language
+`\es` or `\en`.
+
+returns:: A String or nil.
+
+
+METHOD:: midiToHz
+Return the frequency of a MIDI note number.
+
+ARGUMENT:: midi
+An Integer in the MIDI range 0-127.
+
+returns:: A Float or nil.
+
+
+METHOD:: parseMidis
+Parse a whitespace- or comma-separated MIDI list.
+
+ARGUMENT:: input
+A String containing MIDI note numbers.
+
+returns:: An Array of Events. Invalid tokens are returned with `error: true`.
+
+
+METHOD:: hzToMidi
+Convert one frequency to nearest MIDI plus exact position and cents offset.
+
+ARGUMENT:: hz
+A positive Number or numeric String.
+
+returns:: An Event with `hz`, `exactMidi`, `midi`, `cents` and `info`, or nil.
+
+
+METHOD:: parseHz
+Parse a whitespace- or comma-separated frequency list.
+
+ARGUMENT:: input
+A String containing one or more frequency values.
+
+returns:: An Array of Events. Invalid tokens are returned with `error: true`.
+
+
+METHOD:: parseChord
+Parse a chord symbol and return a MIDI chord anchored from middle C.
+
+ARGUMENT:: string
+A chord symbol such as "Do Mayor", "Lam", "Sol7", "Re#m7" or "Fa maj7".
+
+ARGUMENT:: baseMidi
+Base MIDI note used as C for chord construction. Default is 60.
+
+returns:: An Event with `root`, `rootPc`, `quality` and `notes`, or nil.
+
+
+METHOD:: chordToMidi
+Return only the MIDI notes from a chord symbol.
+
+ARGUMENT:: string
+A chord symbol.
+
+ARGUMENT:: baseMidi
+Base MIDI note used as C for chord construction. Default is 60.
+
+returns:: An Array of MIDI note numbers, or nil.
+
+
+METHOD:: scale
+Return the full ascending MIDI scale from a root and scale key.
+
+ARGUMENT:: root
+A pitch class name such as "Do", "F#", "Bb", "C" or an Integer pitch class.
+
+ARGUMENT:: scale
+A normalized scale key such as `\mayor`, `\menor`, `\dorica`, `\menorArmo`, `\pentatMayor`, `\cromatica` or `\flamenco`.
+
+ARGUMENT:: octave
+The root octave. Default is 4.
+
+returns:: An Array of MIDI note numbers, clipped to the valid MIDI range.
+
+
+METHOD:: degrees
+Return specific degrees from a scale.
+
+ARGUMENT:: root
+A pitch class name or pitch class number.
+
+ARGUMENT:: scale
+A normalized scale key.
+
+ARGUMENT:: degreeList
+An Array or String like `[1, 3, 5]` or `"1 3 5"`.
+
+ARGUMENT:: octave
+The root octave. Default is 4.
+
+returns:: An Array of MIDI note numbers.
+
+
+METHOD:: scaleInfo
+Return MIDI arrays and note metadata for a scale or selected degrees.
+
+ARGUMENT:: root
+A pitch class name or pitch class number.
+
+ARGUMENT:: scale
+A normalized scale key.
+
+ARGUMENT:: degreeList
+Optional Array or String of degrees.
+
+ARGUMENT:: octave
+The root octave. Default is 4.
+
+returns:: An Event with scale metadata and arrays of note info.
+
+
+EXAMPLES::
+
+code::
+MiniCalc.gui;
+
+MiniCalc.noteToMidi("Do4");
+MiniCalc.noteToMidi("Bb2");
+
+MiniCalc.midiInfo(69);
+MiniCalc.hzToMidi(261.63);
+
+MiniCalc.parseChord("Re#m7");
+MiniCalc.chordToMidi("Fa maj7");
+
+MiniCalc.availableScales;
+MiniCalc.scale("B", \mayor, 4);
+MiniCalc.degrees("Do", \dorica, [1, 3, 5, 7], 4);
+
+Pbind(
+    \midinote, Pseq(MiniCalc.degrees("Fa#", \menorArmo, [1, 3, 5, 7], 4), 1),
+    \dur, 0.2
+).play;
+::

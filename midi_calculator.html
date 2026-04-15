@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MIDI Calculator — SuperCollider</title>
+<style>
+  :root {
+    --bg: #111;
+    --bg2: #1a1a1a;
+    --bg3: #222;
+    --border: #333;
+    --border2: #444;
+    --text: #f0f0f0;
+    --muted: #888;
+    --accent: #7f77dd;
+    --accent-dim: #3c3489;
+    --green: #1d9e75;
+    --red: #e24b4a;
+    --amber: #ef9f27;
+    --radius: 8px;
+    --mono: 'JetBrains Mono', 'Fira Mono', 'Cascadia Code', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 2rem 1rem;
+  }
+  .app { width: 100%; max-width: 600px; }
+
+  h1 {
+    font-size: 13px;
+    color: var(--muted);
+    font-weight: 400;
+    margin-bottom: 1.5rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  h1 span { color: var(--accent); }
+
+  .tabs { display: flex; gap: 6px; margin-bottom: 1.5rem; flex-wrap: wrap; }
+
+  /* grados panel specifics */
+  .selectors-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  select {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    padding: 8px 10px;
+    outline: none;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23888' d='M6 8L0 0h12z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    padding-right: 28px;
+    transition: border-color 0.15s;
+  }
+  select:focus { border-color: var(--accent); }
+  select option { background: var(--bg2); }
+
+  .scale-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+    gap: 4px;
+    margin: 10px 0;
+  }
+  .degree-chip {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 4px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.12s;
+    font-size: 12px;
+    color: var(--muted);
+    user-select: none;
+    position: relative;
+  }
+  .degree-chip:hover { border-color: var(--border2); color: var(--text); }
+  .degree-chip.on { background: var(--accent-dim); border-color: var(--accent); color: var(--text); }
+  .degree-chip .deg-num { font-size: 15px; color: inherit; font-weight: 600; display: block; line-height: 1; }
+  .degree-chip .deg-note { font-size: 10px; color: var(--muted); display: block; margin-top: 3px; }
+  .degree-chip.on .deg-note { color: #aaa; }
+
+  .octave-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; font-size: 12px; color: var(--muted); }
+  .oct-btn {
+    background: var(--bg3); border: 1px solid var(--border);
+    border-radius: 6px; color: var(--text); font-family: var(--mono);
+    font-size: 13px; padding: 4px 12px; cursor: pointer; transition: all 0.12s;
+  }
+  .oct-btn:hover { border-color: var(--accent); }
+  .tab {
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 6px 14px;
+    font-size: 13px;
+    cursor: pointer;
+    color: var(--muted);
+    font-family: var(--mono);
+    transition: all 0.15s;
+  }
+  .tab:hover { border-color: var(--border2); color: var(--text); }
+  .tab.active { background: var(--bg3); color: var(--text); border-color: var(--accent-dim); }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .hint { font-size: 12px; color: var(--muted); margin-bottom: 12px; line-height: 1.7; }
+  .hint span { color: var(--accent); }
+
+  .input-row { display: flex; gap: 8px; align-items: center; }
+
+  input[type=text] {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 14px;
+    padding: 8px 12px;
+    outline: none;
+    transition: border-color 0.15s;
+    flex: 1;
+  }
+  input:focus { border-color: var(--accent); }
+  .unit { font-size: 13px; color: var(--muted); flex-shrink: 0; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 1rem; }
+
+  .chip {
+    display: inline-flex;
+    flex-direction: column;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 8px 14px;
+    min-width: 80px;
+  }
+  .chip-midi { font-size: 22px; font-weight: 600; color: var(--accent); line-height: 1; }
+  .chip-name { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .chip-hz   { font-size: 11px; color: #555; margin-top: 2px; }
+
+  .chip.err { border-color: var(--red); opacity: 0.5; }
+  .chip.err .chip-midi { font-size: 14px; color: var(--red); }
+
+  .cents { font-size: 12px; color: var(--muted); margin: 6px 4px 0; }
+  .cents.exact { color: var(--green); }
+  .cents.off   { color: var(--amber); }
+
+  .sc-block {
+    margin-top: 14px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 14px;
+    padding-right: 68px;
+    font-size: 12px;
+    line-height: 1.9;
+    color: var(--muted);
+    white-space: pre;
+    position: relative;
+    overflow-x: auto;
+  }
+  .sc-block .kw  { color: var(--accent); }
+  .sc-block .num { color: var(--green); }
+  .sc-block .cm  { color: #555; }
+
+  .copy-btn {
+    position: absolute;
+    top: 8px; right: 8px;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 3px 8px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .copy-btn:hover { color: var(--text); border-color: var(--accent); }
+  .copy-btn.ok { color: var(--green); border-color: var(--green); }
+
+  .error { color: var(--red); font-size: 13px; margin-top: 8px; }
+
+  footer { margin-top: 3rem; font-size: 11px; color: #333; text-align: center; }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>midi calc · <span>supercollider</span></h1>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('nota')">nota → midi</button>
+    <button class="tab" onclick="switchTab('hz')">hz → midi</button>
+    <button class="tab" onclick="switchTab('midi')">midi → nota</button>
+    <button class="tab" onclick="switchTab('acorde')">acorde → midi</button>
+    <button class="tab" onclick="switchTab('grados')">grados → midi/hz</button>
+  </div>
+
+  <!-- NOTA -->
+  <div class="panel active" id="panel-nota">
+    <p class="hint">
+      Una o varias notas separadas por <span>espacio</span>, <span>coma</span> o <span>·</span><br>
+      Ej: <span>Do4</span> &nbsp;·&nbsp; <span>Re#3 Mib5 Sol2</span> &nbsp;·&nbsp; <span>C4, F#3, Bb2</span>
+    </p>
+    <div class="input-row">
+      <input type="text" id="nota-input" placeholder="Do4 Re#3 Mib5" oninput="calcNota()" autofocus>
+    </div>
+    <div id="nota-result"></div>
+  </div>
+
+  <!-- MIDI -->
+  <div class="panel" id="panel-midi">
+    <p class="hint">
+      Uno o varios números MIDI separados por <span>espacio</span> o <span>coma</span><br>
+      Ej: <span>60</span> &nbsp;·&nbsp; <span>69</span> &nbsp;·&nbsp; <span>48 52 55 59</span>
+    </p>
+    <div class="input-row">
+      <input type="text" id="midi-input" placeholder="60 69 48" oninput="calcMidi()">
+      <span class="unit">MIDI</span>
+    </div>
+    <div id="midi-result"></div>
+  </div>
+
+  <!-- HZ -->
+  <div class="panel" id="panel-hz">
+    <p class="hint">
+      Una o varias frecuencias separadas por <span>espacio</span> o <span>coma</span><br>
+      Ej: <span>440</span> &nbsp;·&nbsp; <span>261.63 329.63 392</span>
+    </p>
+    <div class="input-row">
+      <input type="text" id="hz-input" placeholder="440 261.63 392" oninput="calcHz()">
+      <span class="unit">Hz</span>
+    </div>
+    <div id="hz-result"></div>
+  </div>
+
+  <!-- ACORDE -->
+  <div class="panel" id="panel-acorde">
+    <p class="hint">
+      Ej: <span>Do Mayor</span> &nbsp;·&nbsp; <span>Lam</span> &nbsp;·&nbsp; <span>Sol7</span> &nbsp;·&nbsp; <span>Re#m7</span> &nbsp;·&nbsp; <span>Fa maj7</span>
+    </p>
+    <div class="input-row">
+      <input type="text" id="acorde-input" placeholder="Do Mayor" oninput="calcAcorde()">
+    </div>
+    <div id="acorde-result"></div>
+  </div>
+
+  <!-- GRADOS -->
+  <div class="panel" id="panel-grados">
+    <p class="hint">
+      Elige <span>raíz</span> y <span>escala</span>, escribe los <span>grados</span> (ej: <span>1 3 5</span>) o clícalos abajo.
+    </p>
+
+    <div class="selectors-row">
+      <select id="grados-root" onchange="calcGrados()">
+        <option value="0">Do / C</option>
+        <option value="1">Do# / C#</option>
+        <option value="2">Re / D</option>
+        <option value="3">Re# / D#</option>
+        <option value="4">Mi / E</option>
+        <option value="5">Fa / F</option>
+        <option value="6">Fa# / F#</option>
+        <option value="7">Sol / G</option>
+        <option value="8">Sol# / G#</option>
+        <option value="9">La / A</option>
+        <option value="10">La# / A#</option>
+        <option value="11">Si / B</option>
+      </select>
+
+      <select id="grados-scale" onchange="calcGrados()">
+        <optgroup label="Diatónicas">
+          <option value="mayor">Mayor (Jónica)</option>
+          <option value="menor">Menor natural</option>
+          <option value="dorica">Dórica</option>
+          <option value="frigia">Frigia</option>
+          <option value="lidia">Lidia</option>
+          <option value="mixolidia">Mixolidia</option>
+          <option value="locria">Locria</option>
+        </optgroup>
+        <optgroup label="Menor">
+          <option value="menorArmo">Menor armónica</option>
+          <option value="menorMelo">Menor melódica</option>
+        </optgroup>
+        <optgroup label="Pentatónicas">
+          <option value="pentatMayor">Pentatónica mayor</option>
+          <option value="pentatMenor">Pentatónica menor</option>
+        </optgroup>
+        <optgroup label="Otras">
+          <option value="blues">Blues</option>
+          <option value="cromática">Cromática</option>
+          <option value="entera">Por tonos (entera)</option>
+          <option value="disminuida">Disminuida (T-S)</option>
+          <option value="hijazbKar">Hijaz Kar</option>
+          <option value="flamenco">Frigia dominante (flamenco)</option>
+        </optgroup>
+      </select>
+    </div>
+
+    <div class="octave-row">
+      <button class="oct-btn" onclick="changeOct(-1)">−</button>
+      <span>Octava raíz: <span id="grados-oct-label">4</span></span>
+      <button class="oct-btn" onclick="changeOct(+1)">+</button>
+    </div>
+
+    <div class="input-row" style="margin-bottom:8px">
+      <input type="text" id="grados-input" placeholder="1 3 5  ó  1, 2, 3, 4, 5, 6, 7" oninput="onGradosInput()">
+      <span class="unit">grados</span>
+    </div>
+
+    <div class="scale-grid" id="grados-grid"></div>
+    <div id="grados-result"></div>
+  </div>
+
+  <footer>A = 440 Hz · rango MIDI 0–127 · Alt+1/2/3/4/5 cambia pestaña</footer>
+</div>
+
+<script>
+const ESP = {do:0,re:2,mi:4,fa:5,sol:7,la:9,si:11};
+const ENG = {c:0,d:2,e:4,f:5,g:7,a:9,b:11};
+const NAMES_ES = ['Do','Do#','Re','Re#','Mi','Fa','Fa#','Sol','Sol#','La','La#','Si'];
+const NAMES_EN = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const ESP_ALT = {
+  dob:-1,dos:1, reb:1,res:3, mib:3,mis:5,
+  fab:4,fas:6, solb:6,sols:8, lab:8,las:10, sib:10,sis:12
+};
+
+function tokenize(s) {
+  return s.split(/[\s,·•]+/).map(t => t.trim()).filter(t => t.length > 0);
+}
+
+function noteToMidi(s) {
+  s = s.trim().toLowerCase();
+  let m;
+  // español con bemol/sostenido fusionado: Mib4, Sib3
+  m = s.match(/^(do[bs]|re[bs]|mi[bs]|fa[bs]|sol[bs]|la[bs]|si[bs])(\d)$/);
+  if (m) {
+    let base = ESP_ALT[m[1]], oct = +m[2];
+    return (oct + 1) * 12 + ((base % 12) + 12) % 12;
+  }
+  // español: Do4, Re#3, Reb5
+  m = s.match(/^(do|re|mi|fa|sol|la|si)(#|b|sostenido|bemol)?(\d)$/);
+  if (m) {
+    let base = ESP[m[1]], alt = m[2] ? (m[2]==='#'||m[2]==='sostenido' ? 1 : -1) : 0, oct = +m[3];
+    return (oct + 1) * 12 + base + alt;
+  }
+  // inglés: C4, F#3, Bb2
+  m = s.match(/^([cdefgab])(#|b)?(\d)$/);
+  if (m) {
+    let base = ENG[m[1]], alt = m[2] ? (m[2]==='#' ? 1 : -1) : 0, oct = +m[3];
+    return (oct + 1) * 12 + base + alt;
+  }
+  return null;
+}
+
+function midiInfo(midi) {
+  let oct = Math.floor(midi / 12) - 1, pc = midi % 12;
+  return { midi, nameEs: NAMES_ES[pc]+oct, nameEn: NAMES_EN[pc]+oct,
+           hz: (440 * Math.pow(2, (midi-69)/12)).toFixed(2) };
+}
+
+// HTML helpers
+function chip(info) {
+  return `<div class="chip"><span class="chip-midi">${info.midi}</span><span class="chip-name">${info.nameEs} / ${info.nameEn}</span><span class="chip-hz">${info.hz} Hz</span></div>`;
+}
+function errChip(token) {
+  return `<div class="chip err"><span class="chip-midi">?</span><span class="chip-name">${token}</span></div>`;
+}
+function scBlock(html, id) {
+  return `<div class="sc-block" id="sc-${id}"><button class="copy-btn" onclick="copySC('${id}')">copiar</button>${html}</div>`;
+}
+function copySC(id) {
+  let el = document.getElementById('sc-'+id);
+  let text = el.innerText.replace(/^(copiar|✓)\n?/,'').trim();
+  navigator.clipboard.writeText(text).then(() => {
+    let btn = el.querySelector('.copy-btn');
+    btn.textContent='✓'; btn.classList.add('ok');
+    setTimeout(()=>{ btn.textContent='copiar'; btn.classList.remove('ok'); }, 1500);
+  });
+}
+const kw  = s => `<span class="kw">${s}</span>`;
+const num = s => `<span class="num">${s}</span>`;
+const cm  = s => `<span class="cm">${s}</span>`;
+const arr = a => '[' + a.join(', ') + ']';
+
+// ── nota → midi ──────────────────────────────────────────────
+function calcNota() {
+  let v = document.getElementById('nota-input').value;
+  let el = document.getElementById('nota-result');
+  if (!v.trim()) { el.innerHTML=''; return; }
+
+  let tokens = tokenize(v);
+  let results = tokens.map(t => {
+    let midi = noteToMidi(t);
+    if (midi===null || midi<0 || midi>127) return { token:t, error:true };
+    return { token:t, info:midiInfo(midi) };
+  });
+
+  let chipsHtml = results.map(r => r.error ? errChip(r.token) : chip(r.info)).join('');
+  let valid = results.filter(r => !r.error);
+  let scHtml = '';
+
+  if (valid.length === 1) {
+    let i = valid[0].info;
+    scHtml = scBlock(
+      cm('// SuperCollider\n') +
+      num(i.midi) + kw('.midicps') + '.postln\n' +
+      'Synth(' + kw('\\default') + ', [' + kw('\\freq') + ', ' + num(i.hz) + '])',
+      'nota');
+  } else if (valid.length > 1) {
+    let midis = arr(valid.map(r => r.info.midi));
+    scHtml = scBlock(
+      cm('// array MIDI\n') +
+      num(midis) + '\n\n' +
+      cm('// Pbind (acorde)\n') +
+      'Pbind(' + kw('\\midinote') + ', ' + num(midis) + ').play\n\n' +
+      cm('// frecuencias\n') +
+      num(midis) + kw('.collect') + '(' + kw('_') + kw('.midicps') + ')',
+      'nota');
+  }
+
+  el.innerHTML = `<div class="chips">${chipsHtml}</div>${scHtml}`;
+}
+
+// ── hz → midi ────────────────────────────────────────────────
+function calcHz() {
+  let v = document.getElementById('hz-input').value;
+  let el = document.getElementById('hz-result');
+  if (!v.trim()) { el.innerHTML=''; return; }
+
+  let tokens = tokenize(v);
+  let results = tokens.map(t => {
+    let hz = parseFloat(t);
+    if (isNaN(hz) || hz <= 0) return { token:t, error:true };
+    let exact = 69 + 12 * Math.log2(hz / 440);
+    let midi = Math.round(exact);
+    if (midi < 0 || midi > 127) return { token:t, error:true };
+    let cents = Math.round((exact - midi) * 100);
+    return { token:t, info:midiInfo(midi), cents, hz };
+  });
+
+  let chipsHtml = results.map(r => r.error ? errChip(r.token) : chip(r.info)).join('');
+  let valid = results.filter(r => !r.error);
+
+  let centsHtml = '';
+  if (valid.length === 1) {
+    let c = valid[0].cents;
+    let cls = c===0 ? 'exact' : 'off';
+    let str = c===0 ? 'afinado exacto' : (c>0?'+'+c:c)+' cents';
+    centsHtml = `<p class="cents ${cls}">${str}</p>`;
+  }
+
+  let scHtml = '';
+  if (valid.length === 1) {
+    let hz = valid[0].hz;
+    let exact = (69 + 12 * Math.log2(hz / 440)).toFixed(4);
+    scHtml = scBlock(
+      cm('// SuperCollider\n') +
+      num(hz) + kw('.cpsmidi') + '.round.postln\n' +
+      cm('// exacto: ' + exact),
+      'hz');
+  } else if (valid.length > 1) {
+    let hzArr = arr(valid.map(r => r.hz));
+    let midis = arr(valid.map(r => r.info.midi));
+    scHtml = scBlock(
+      cm('// frecuencias → MIDI\n') +
+      num(hzArr) + kw('.collect') + ' { ' + kw('|f|') + ' f' + kw('.cpsmidi') + '.round }\n\n' +
+      cm('// resultado: ' + midis),
+      'hz');
+  }
+
+  el.innerHTML = `<div class="chips">${chipsHtml}</div>${centsHtml}${scHtml}`;
+}
+
+// ── acorde → midi ────────────────────────────────────────────
+const CHORD_INT = {
+  mayor:[0,4,7], m:[0,3,7], menor:[0,3,7],
+  dim:[0,3,6], aug:[0,4,8], sus2:[0,2,7], sus4:[0,5,7],
+  '7':[0,4,7,10], maj7:[0,4,7,11], m7:[0,3,7,10],
+  dim7:[0,3,6,9], m7b5:[0,3,6,10], '9':[0,4,7,10,14], add9:[0,4,7,14]
+};
+
+function parseChord(s) {
+  s = s.trim().toLowerCase();
+  const rootMap = {do:0,re:2,mi:4,fa:5,sol:7,la:9,si:11,c:0,d:2,e:4,f:5,g:7,a:9,b:11};
+  let roots = Object.keys(rootMap).sort((a,b) => b.length-a.length);
+  let root=null, rootPc=null, rest='';
+  for (let r of roots) { if (s.startsWith(r)) { root=r; rootPc=rootMap[r]; rest=s.slice(r.length).trim(); break; } }
+  if (!root) return null;
+  let alt = 0;
+  if (rest.startsWith('#')) { alt=1; rest=rest.slice(1).trim(); }
+  else if (rest.startsWith('sostenido')) { alt=1; rest=rest.slice(9).trim(); }
+  else if (rest.startsWith('bemol')) { alt=-1; rest=rest.slice(5).trim(); }
+  else if (rest.startsWith('b') && /^b\s*(?:mayor|menor|m\b|dim|aug|7|maj|sus|add|\d|$)/.test(rest)) { alt=-1; rest=rest.slice(1).trim(); }
+  rootPc = ((rootPc+alt)%12+12)%12;
+  rest = rest.replace(/\s+/g,'');
+  const qMap = {
+    mayor:'mayor',maj:'mayor',m:'m',menor:'menor',min:'menor',
+    mayor7:'maj7',maj7:'maj7',m7:'m7',menor7:'m7',min7:'m7',
+    dim7:'dim7',dim:'dim',aug:'aug','7':'7','9':'9',
+    sus2:'sus2',sus4:'sus4',add9:'add9',m7b5:'m7b5'
+  };
+  let quality='mayor';
+  for (let k of Object.keys(qMap).sort((a,b)=>b.length-a.length)) { if (rest===k) { quality=qMap[k]; break; } }
+  let intervals = CHORD_INT[quality];
+  if (!intervals) return null;
+  return { notes: intervals.map(i => 60+rootPc+i), quality };
+}
+
+function calcAcorde() {
+  let v = document.getElementById('acorde-input').value;
+  let el = document.getElementById('acorde-result');
+  if (!v.trim()) { el.innerHTML=''; return; }
+  let r = parseChord(v);
+  if (!r) { el.innerHTML='<p class="error">acorde no reconocido</p>'; return; }
+  let chipsHtml = r.notes.map(n => chip(midiInfo(n))).join('');
+  let midis = arr(r.notes);
+  let sc = scBlock(
+    cm('// array MIDI\n') + num(midis) + '\n\n' +
+    cm('// Pbind\n') + 'Pbind(' + kw('\\midinote') + ', ' + num(midis) + ').play\n\n' +
+    cm('// frecuencias\n') + num(midis) + kw('.collect') + '(' + kw('_') + kw('.midicps') + ')',
+    'acorde');
+  el.innerHTML = `<div class="chips">${chipsHtml}</div>${sc}`;
+}
+
+// ── grados → midi/hz ────────────────────────────────────────
+const SCALES = {
+  mayor:       [0,2,4,5,7,9,11],
+  menor:       [0,2,3,5,7,8,10],
+  dorica:      [0,2,3,5,7,9,10],
+  frigia:      [0,1,3,5,7,8,10],
+  lidia:       [0,2,4,6,7,9,11],
+  mixolidia:   [0,2,4,5,7,9,10],
+  locria:      [0,1,3,5,6,8,10],
+  menorArmo:   [0,2,3,5,7,8,11],
+  menorMelo:   [0,2,3,5,7,9,11],
+  pentatMayor: [0,2,4,7,9],
+  pentatMenor: [0,3,5,7,10],
+  blues:       [0,3,5,6,7,10],
+  cromática:   [0,1,2,3,4,5,6,7,8,9,10,11],
+  entera:      [0,2,4,6,8,10],
+  disminuida:  [0,2,3,5,6,8,9,11],
+  hijazbKar:   [0,1,4,5,7,8,11],
+  flamenco:    [0,1,4,5,7,8,10]
+};
+
+let gradosOct = 4;
+let selectedDegrees = new Set();
+
+function changeOct(d) {
+  gradosOct = Math.max(0, Math.min(8, gradosOct + d));
+  document.getElementById('grados-oct-label').textContent = gradosOct;
+  buildGradosGrid();
+  calcGrados();
+}
+
+function buildGradosGrid() {
+  let root = +document.getElementById('grados-root').value;
+  let scaleKey = document.getElementById('grados-scale').value;
+  let intervals = SCALES[scaleKey];
+  let grid = document.getElementById('grados-grid');
+
+  // keep only valid selected degrees
+  let maxDeg = intervals.length;
+  selectedDegrees = new Set([...selectedDegrees].filter(d => d > 0 && d <= maxDeg));
+
+  grid.innerHTML = intervals.map((interval, idx) => {
+    let deg = idx + 1;
+    let pc = ((root + interval) % 12 + 12) % 12;
+    let midi = (gradosOct + 1) * 12 + pc;
+    let noteName = NAMES_ES[pc] + ' / ' + NAMES_EN[pc];
+    let on = selectedDegrees.has(deg) ? ' on' : '';
+    return `<div class="degree-chip${on}" onclick="toggleDegree(${deg})" title="MIDI ${midi}">
+      <span class="deg-num">${deg}</span>
+      <span class="deg-note">${noteName}</span>
+    </div>`;
+  }).join('');
+}
+
+function toggleDegree(deg) {
+  if (selectedDegrees.has(deg)) selectedDegrees.delete(deg);
+  else selectedDegrees.add(deg);
+  // write back to text input
+  let inp = document.getElementById('grados-input');
+  let sorted = [...selectedDegrees].sort((a,b)=>a-b);
+  inp.value = sorted.join(' ');
+  buildGradosGrid();
+  renderGradosResult();
+}
+
+function onGradosInput() {
+  let v = document.getElementById('grados-input').value;
+  let scaleKey = document.getElementById('grados-scale').value;
+  let maxDeg = SCALES[scaleKey].length;
+  let nums = v.split(/[\s,;]+/).map(n => parseInt(n)).filter(n => !isNaN(n) && n >= 1 && n <= maxDeg);
+  selectedDegrees = new Set(nums);
+  buildGradosGrid();
+  renderGradosResult();
+}
+
+function calcGrados() {
+  // sync selectedDegrees from input if not called from toggleDegree
+  let inp = document.getElementById('grados-input');
+  let scaleKey = document.getElementById('grados-scale').value;
+  let maxDeg = SCALES[scaleKey].length;
+  let nums = inp.value.trim() === '' ? [] :
+    inp.value.split(/[\s,;]+/).map(n => parseInt(n)).filter(n => !isNaN(n) && n >= 1 && n <= maxDeg);
+  selectedDegrees = new Set(nums);
+  buildGradosGrid();
+  renderGradosResult();
+}
+
+function renderGradosResult() {
+  let root = +document.getElementById('grados-root').value;
+  let scaleKey = document.getElementById('grados-scale').value;
+  let intervals = SCALES[scaleKey];
+  let el = document.getElementById('grados-result');
+
+  let allMidis = intervals.map(iv => {
+    let pc = ((root + iv) % 12 + 12) % 12;
+    return (gradosOct + 1) * 12 + pc;
+  });
+
+  let selDegs = [...selectedDegrees].sort((a,b)=>a-b);
+  let selMidis = selDegs.map(d => allMidis[d-1]).filter(m => m >= 0 && m <= 127);
+  let sel = selMidis.map(m => midiInfo(m));
+
+  let chipsHtml = sel.length > 0 ? sel.map(i => chip(i)).join('') : '';
+  let scHtml = '';
+
+  if (sel.length === 1) {
+    let i = sel[0];
+    scHtml = scBlock(
+      cm('// grado ' + selDegs[0] + ' de ' + scaleKey + '\n') +
+      num(i.midi) + kw('.midicps') + '.postln\n' +
+      'Synth(' + kw('\\default') + ', [' + kw('\\freq') + ', ' + num(i.hz) + '])',
+      'grados');
+  } else if (sel.length > 1) {
+    let midiArr = arr(selMidis);
+    let hzArr = arr(sel.map(i => i.hz));
+    let scaleArr = arr(allMidis.filter(m => m >= 0 && m <= 127));
+    scHtml = scBlock(
+      cm('// grados seleccionados: ' + selDegs.join(', ') + '\n') +
+      num(midiArr) + '\n\n' +
+      cm('// Hz\n') +
+      num(hzArr) + '\n\n' +
+      cm('// Pbind\n') +
+      'Pbind(' + kw('\\midinote') + ', ' + num(midiArr) + ').play\n\n' +
+      cm('// escala completa (MIDI)\n') +
+      num(scaleArr) + kw('.do') + ' { ' + kw('|m|') + ' m' + kw('.midicps') + kw('.postln') + ' }',
+      'grados');
+  } else {
+    let scaleArr = arr(allMidis.filter(m => m >= 0 && m <= 127));
+    let hzArr = arr(allMidis.filter(m => m >= 0 && m <= 127).map(m => (440 * Math.pow(2,(m-69)/12)).toFixed(2)));
+    scHtml = scBlock(
+      cm('// escala completa: ' + scaleKey + ' en ' + NAMES_ES[root] + gradosOct + '\n') +
+      num(scaleArr) + '\n\n' +
+      cm('// Hz\n') +
+      num(hzArr) + '\n\n' +
+      cm('// Pbind ascendente\n') +
+      'Pbind(' + kw('\\midinote') + ', ' + kw('Pseq') + '(' + num(scaleArr) + ', ' + num('1') + '), ' + kw('\\dur') + ', ' + num('0.25') + ').play',
+      'grados');
+  }
+
+  el.innerHTML = (chipsHtml ? `<div class="chips">${chipsHtml}</div>` : '') + scHtml;
+}
+
+// ── midi → nota ──────────────────────────────────────────────
+function calcMidi() {
+  let v = document.getElementById('midi-input').value;
+  let el = document.getElementById('midi-result');
+  if (!v.trim()) { el.innerHTML=''; return; }
+
+  let tokens = tokenize(v);
+  let results = tokens.map(t => {
+    let midi = parseInt(t);
+    if (isNaN(midi) || midi < 0 || midi > 127) return { token: t, error: true };
+    return { token: t, info: midiInfo(midi) };
+  });
+
+  let chipsHtml = results.map(r => r.error ? errChip(r.token) : chip(r.info)).join('');
+  let valid = results.filter(r => !r.error);
+  let scHtml = '';
+
+  if (valid.length === 1) {
+    let i = valid[0].info;
+    scHtml = scBlock(
+      cm('// MIDI ' + i.midi + ' → ' + i.nameEs + ' / ' + i.nameEn + '\n') +
+      num(i.midi) + kw('.midicps') + '.postln\n' +
+      'Synth(' + kw('\\default') + ', [' + kw('\\freq') + ', ' + num(i.hz) + '])',
+      'midi');
+  } else if (valid.length > 1) {
+    let midis = arr(valid.map(r => r.info.midi));
+    let hzArr  = arr(valid.map(r => r.info.hz));
+    scHtml = scBlock(
+      cm('// MIDI → Hz\n') +
+      num(midis) + kw('.collect') + '(' + kw('_') + kw('.midicps') + ')\n\n' +
+      cm('// Hz\n') +
+      num(hzArr) + '\n\n' +
+      cm('// Pbind\n') +
+      'Pbind(' + kw('\\midinote') + ', ' + num(midis) + ').play',
+      'midi');
+  }
+
+  el.innerHTML = `<div class="chips">${chipsHtml}</div>${scHtml}`;
+}
+
+// ── tabs ─────────────────────────────────────────────────────
+function switchTab(t) {
+  ['nota','hz','midi','acorde','grados'].forEach((x,i) => {
+    document.getElementById('panel-'+x).classList.toggle('active', x===t);
+    document.querySelectorAll('.tab')[i].classList.toggle('active', x===t);
+  });
+  let focusMap = {nota:'nota-input', hz:'hz-input', midi:'midi-input', acorde:'acorde-input', grados:'grados-input'};
+  document.getElementById(focusMap[t]).focus();
+  if (t === 'grados') calcGrados();
+}
+document.addEventListener('keydown', e => {
+  if (e.altKey && e.key==='1') switchTab('nota');
+  if (e.altKey && e.key==='2') switchTab('hz');
+  if (e.altKey && e.key==='3') switchTab('midi');
+  if (e.altKey && e.key==='4') switchTab('acorde');
+  if (e.altKey && e.key==='5') switchTab('grados');
+});
+
+// init grados grid on load
+buildGradosGrid();
+calcGrados();
+</script>
+</body>
+</html>

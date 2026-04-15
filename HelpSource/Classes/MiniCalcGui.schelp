@@ -1,0 +1,38 @@
+TITLE:: MiniCalcGui
+summary:: Native SuperCollider GUI for the MiniCalc Quark
+categories:: GUI, Music
+related:: Classes/MiniCalc, Guides/UsingQuarks, Classes/Window, Classes/StackLayout
+
+DESCRIPTION::
+MiniCalcGui provides a desktop GUI inside SuperCollider for the MiniCalc Quark.
+
+It exposes five panels for `nota -> midi`, `hz -> midi`, `midi -> nota`, `acorde -> midi` and `grados -> midi / hz`.
+
+The GUI reuses the logic from classlink::MiniCalc:: and also displays ready-to-run SuperCollider snippets for the current result.
+
+
+CLASSMETHODS::
+
+METHOD:: open
+Open the MiniCalc window and bring it to the front.
+
+returns:: A MiniCalcGui instance.
+
+
+INSTANCEMETHODS::
+
+METHOD:: front
+Bring an existing MiniCalcGui window to the front.
+
+returns:: The receiver.
+
+
+EXAMPLES::
+
+code::
+MiniCalcGui.open;
+::
+
+code::
+MiniCalc.gui;
+::
